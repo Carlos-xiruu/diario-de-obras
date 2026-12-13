@@ -31,6 +31,8 @@ export async function proxy(request: NextRequest) {
   const isPwaAsset = request.nextUrl.pathname === '/manifest.json'
     || request.nextUrl.pathname === '/sw.js'
     || request.nextUrl.pathname.startsWith('/workbox-')
+    || request.nextUrl.pathname.startsWith('/swe-worker-')
+    || request.nextUrl.pathname.startsWith('/fallback-')
     || request.nextUrl.pathname === '/og-image.png'
     || request.nextUrl.pathname === '/favicon.ico'
 
