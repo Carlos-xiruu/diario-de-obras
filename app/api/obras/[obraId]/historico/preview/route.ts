@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { parseDiarioMontagem } from '@/lib/importacao-aedifica.mjs'
 import { requireCatalogAdmin } from '@/lib/supabase-server'
+import { nomeLocalizacao, type LocalizacaoRelacionada } from '@/lib/localizacao'
 
 export const runtime = 'nodejs'
 const MAX_FILE_SIZE = 10 * 1024 * 1024
@@ -17,7 +18,7 @@ export async function POST(request: Request, context: { params: Promise<{ obraId
       supabase.from('diarios').select('data_registro, montagem_status').eq('obra_id', obraId),
     ])
     if (pecasError || diariosError) throw pecasError ?? diariosError
-    const catalogo = new Map((pecas ?? []).map((peca) => [`${peca.obra_localizacoes?.[0]?.nome?.trim().toLowerCase()}|${peca.codigo.trim().toLowerCase()}|${peca.tipo.trim().toLowerCase()}`, peca]))
+    const catalogo = new Map((pecas ?? []).map((peca) => [`${nomeLocalizacao(peca.obra_localizacoes as LocalizacaoRelacionada)?.trim().toLowerCase()}|${peca.codigo.trim().toLowerCase()}|${peca.tipo.trim().toLowerCase()}`, peca]))
     const datasExistentes = new Set((diarios ?? []).map((diario) => diario.data_registro).filter(Boolean))
     const reconciliacao = preview.items.map((item) => {
       const exato = catalogo.get(`${item.pavimento.toLowerCase()}|${item.codigo.toLowerCase()}|${item.tipo.toLowerCase()}`)

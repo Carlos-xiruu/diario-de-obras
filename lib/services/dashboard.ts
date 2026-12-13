@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '@/lib/supabase'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { nomeLocalizacao, type LocalizacaoRelacionada } from '@/lib/localizacao'
 
 export type DashboardMetricas = {
   obras: number; previstas: number; montadas: number; pendentes: number; volumePrevisto: number; volumeMontado: number; volumeRestante: number; munck: number; guindaste: number; horas: number
@@ -44,7 +45,7 @@ export async function carregarMetricasObra(obraId: string, client?: SupabaseClie
     porDia.set(diario.data_registro, (porDia.get(diario.data_registro) ?? 0) + volume)
   }
   for (const peca of pecas ?? []) {
-    const volume = Number(peca.quantidade_montada) * Number(peca.volume_unitario_m3); const localizacao = (peca.obra_localizacoes as { nome: string }[])[0]?.nome ?? 'Sem pavimento'
+    const volume = Number(peca.quantidade_montada) * Number(peca.volume_unitario_m3); const localizacao = nomeLocalizacao(peca.obra_localizacoes as LocalizacaoRelacionada) ?? 'Sem pavimento'
     porPavimento.set(localizacao, (porPavimento.get(localizacao) ?? 0) + volume); porTipo.set(peca.tipo, (porTipo.get(peca.tipo) ?? 0) + volume)
   }
   const previstas = sum('quantidade_prevista'); const montadas = sum('quantidade_montada'); const volumePrevisto = (pecas ?? []).reduce((total, peca) => total + Number(peca.quantidade_prevista) * Number(peca.volume_unitario_m3), 0); const volumeMontado = (pecas ?? []).reduce((total, peca) => total + Number(peca.quantidade_montada) * Number(peca.volume_unitario_m3), 0)

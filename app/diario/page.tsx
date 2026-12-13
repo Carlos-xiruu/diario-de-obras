@@ -96,7 +96,13 @@ export default function NovoDiario() {
     setFotos((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const exportarPDF = () => window.print();
+  const exportarPDF = () => {
+    if (idSalvo && navigator.onLine) {
+      window.location.href = `/api/relatorios/diarios/${idSalvo}`;
+      return;
+    }
+    window.print();
+  };
 
   const compartilharDiario = async () => {
     if (navigator.share) {
@@ -158,7 +164,7 @@ export default function NovoDiario() {
       const novaFila = [...pendentes, payload];
       localStorage.setItem('diarios_offline', JSON.stringify(novaFila));
       setPendentes(novaFila);
-      alert("📡 Você está OFFLINE! O diário foi保存 na memória do celular. Clique em 'Sincronizar' quando a internet voltar.");
+      alert("📡 Você está OFFLINE! O diário foi salvo na memória do celular. Clique em 'Sincronizar' quando a internet voltar.");
       setEnviando(false);
       return;
     }

@@ -1,3 +1,5 @@
+import type { LocalizacaoRelacionada } from '@/lib/localizacao'
+
 export interface Obra {
   id: string
   nome_obra: string
@@ -76,7 +78,7 @@ export interface CatalogoPeca {
   volume_unitario_m3: number
   volume_total_previsto_m3: number
   ativo: boolean
-  obra_localizacoes: { nome: string }[]
+  obra_localizacoes: LocalizacaoRelacionada
 }
 
 export interface CatalogoImportacao {

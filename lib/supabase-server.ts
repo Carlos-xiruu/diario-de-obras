@@ -27,6 +27,7 @@ export async function requireCatalogAdmin() {
   const { data: acesso, error } = await supabase
     .from('acessos_usuario')
     .select('papel, ativo')
+    .eq('user_id', user.id)
     .maybeSingle()
 
   if (error || !acesso?.ativo || acesso.papel !== 'administrador') {
@@ -43,6 +44,7 @@ export async function requireAuthorizedUser() {
   const { data: acesso, error } = await supabase
     .from('acessos_usuario')
     .select('ativo')
+    .eq('user_id', user.id)
     .maybeSingle()
 
   if (error || !acesso?.ativo) return { supabase, error: 'Usuário sem autorização para acessar relatórios.' }

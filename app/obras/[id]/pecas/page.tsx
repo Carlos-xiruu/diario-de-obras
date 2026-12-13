@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { getErrorMessage } from '@/lib/errors'
+import { nomeLocalizacao } from '@/lib/localizacao'
 import { canManageObras } from '@/lib/permissions'
 import { buscarAcessoAtual } from '@/lib/services/acessos'
 import { listarImportacoesDaObra, listarPecasDaObra } from '@/lib/services/catalogo'
@@ -101,11 +102,11 @@ export default function PecasDaObraPage() {
     }
   }
 
-  const pavimentos = [...new Set(pecas.map((peca) => peca.obra_localizacoes[0]?.nome).filter(Boolean) as string[])].sort()
+  const pavimentos = [...new Set(pecas.map((peca) => nomeLocalizacao(peca.obra_localizacoes)).filter(Boolean) as string[])].sort()
   const tipos = [...new Set(pecas.map((peca) => peca.tipo))].sort()
   const filtradas = pecas.filter((peca) => (
     (!busca || peca.codigo.toLowerCase().includes(busca.toLowerCase()))
-    && (!pavimento || peca.obra_localizacoes[0]?.nome === pavimento)
+    && (!pavimento || nomeLocalizacao(peca.obra_localizacoes) === pavimento)
     && (!tipo || peca.tipo === tipo)
     && (!situacao || (situacao === 'disponiveis' && Number(peca.quantidade_montada) === 0) || (situacao === 'parciais' && Number(peca.quantidade_montada) > 0 && Number(peca.quantidade_pendente) > 0) || (situacao === 'concluidas' && Number(peca.quantidade_pendente) === 0))
   ))
@@ -135,7 +136,7 @@ export default function PecasDaObraPage() {
       <section className="rounded-2xl border border-slate-700 bg-slate-900 p-5">
         <div className="grid gap-3 md:grid-cols-4"><input value={busca} onChange={(event) => { setBusca(event.target.value); setPagina(1) }} placeholder="Buscar código" className="rounded-xl border border-slate-600 bg-slate-950 p-3" /><select value={pavimento} onChange={(event) => { setPavimento(event.target.value); setPagina(1) }} className="rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="">Todos os pavimentos</option>{pavimentos.map((item) => <option key={item}>{item}</option>)}</select><select value={tipo} onChange={(event) => { setTipo(event.target.value); setPagina(1) }} className="rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="">Todos os tipos</option>{tipos.map((item) => <option key={item}>{item}</option>)}</select><select value={situacao} onChange={(event) => { setSituacao(event.target.value); setPagina(1) }} className="rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="">Todas</option><option value="disponiveis">Disponíveis</option><option value="parciais">Parciais</option><option value="concluidas">Concluídas</option></select></div>
         <div className="mt-5 grid gap-3 md:hidden">{itensPagina.map((peca) => <PieceCard key={peca.id} peca={peca} />)}</div>
-        <div className="mt-5 hidden overflow-x-auto md:block"><table className="w-full text-left text-sm"><thead className="text-slate-400"><tr><th>Código</th><th>Pavimento</th><th>Tipo</th><th>Prev.</th><th>Unit.</th><th>Total</th><th>Pendente</th></tr></thead><tbody>{itensPagina.map((peca) => <tr key={peca.id} className="border-t border-slate-800"><td className="py-3 font-bold text-white">{peca.codigo}</td><td>{peca.obra_localizacoes[0]?.nome}</td><td>{peca.tipo}</td><td>{peca.quantidade_prevista}</td><td>{Number(peca.volume_unitario_m3).toLocaleString('pt-BR')} m³</td><td>{Number(peca.volume_total_previsto_m3).toLocaleString('pt-BR')} m³</td><td>{peca.quantidade_pendente}</td></tr>)}</tbody></table></div>
+        <div className="mt-5 hidden overflow-x-auto md:block"><table className="w-full text-left text-sm"><thead className="text-slate-400"><tr><th>Código</th><th>Pavimento</th><th>Tipo</th><th>Prev.</th><th>Unit.</th><th>Total</th><th>Pendente</th></tr></thead><tbody>{itensPagina.map((peca) => <tr key={peca.id} className="border-t border-slate-800"><td className="py-3 font-bold text-white">{peca.codigo}</td><td>{nomeLocalizacao(peca.obra_localizacoes)}</td><td>{peca.tipo}</td><td>{peca.quantidade_prevista}</td><td>{Number(peca.volume_unitario_m3).toLocaleString('pt-BR')} m³</td><td>{Number(peca.volume_total_previsto_m3).toLocaleString('pt-BR')} m³</td><td>{peca.quantidade_pendente}</td></tr>)}</tbody></table></div>
         <div className="mt-5 flex items-center justify-between text-sm"><span>{filtradas.length} peças</span><div className="flex gap-2"><button disabled={pagina === 1} onClick={() => setPagina((current) => current - 1)} className="rounded border border-slate-600 px-3 py-2 disabled:opacity-50">Anterior</button><span className="px-2 py-2">{pagina}/{totalPaginas}</span><button disabled={pagina === totalPaginas} onClick={() => setPagina((current) => current + 1)} className="rounded border border-slate-600 px-3 py-2 disabled:opacity-50">Próxima</button></div></div>
       </section>
       {importacoes.length > 0 && <section className="rounded-2xl border border-slate-700 bg-slate-900 p-5"><h2 className="font-bold text-white">Histórico de importações</h2>{importacoes.map((item) => <p key={item.id} className="mt-2 text-sm text-slate-400">Revisão {item.revisao}: {item.nome_arquivo} ({item.status})</p>)}</section>}
@@ -144,4 +145,4 @@ export default function PecasDaObraPage() {
 }
 
 function Metric({ label, value }: { label: string; value: string }) { return <div className="rounded-xl border border-slate-700 bg-slate-900 p-4"><p className="text-xs font-bold uppercase text-slate-400">{label}</p><p className="mt-1 text-xl font-black text-white">{value}</p></div> }
-function PieceCard({ peca }: { peca: CatalogoPeca }) { const montado = Number(peca.quantidade_montada); const previsto = Number(peca.quantidade_prevista); const percentual = previsto ? (montado / previsto) * 100 : 0; const status = montado === 0 ? 'Disponível' : montado === previsto ? 'Concluída' : 'Parcial'; return <article className="rounded-xl border border-slate-700 p-4"><div className="flex justify-between"><strong className="text-white">{peca.codigo}</strong><span>{status}</span></div><p className="mt-1 text-sm text-slate-400">{peca.obra_localizacoes[0]?.nome} · {peca.tipo}</p><p className="mt-2 text-sm">Prev.: {previsto} · Mont.: {montado} · Restante: {peca.quantidade_pendente}</p><p className="text-sm">{Number(peca.volume_unitario_m3).toLocaleString('pt-BR')} m³/un · {(montado * Number(peca.volume_unitario_m3)).toLocaleString('pt-BR')} m³ montados · {percentual.toFixed(0)}%</p></article> }
+function PieceCard({ peca }: { peca: CatalogoPeca }) { const montado = Number(peca.quantidade_montada); const previsto = Number(peca.quantidade_prevista); const percentual = previsto ? (montado / previsto) * 100 : 0; const status = montado === 0 ? 'Disponível' : montado === previsto ? 'Concluída' : 'Parcial'; return <article className="rounded-xl border border-slate-700 p-4"><div className="flex justify-between"><strong className="text-white">{peca.codigo}</strong><span>{status}</span></div><p className="mt-1 text-sm text-slate-400">{nomeLocalizacao(peca.obra_localizacoes)} · {peca.tipo}</p><p className="mt-2 text-sm">Prev.: {previsto} · Mont.: {montado} · Restante: {peca.quantidade_pendente}</p><p className="text-sm">{Number(peca.volume_unitario_m3).toLocaleString('pt-BR')} m³/un · {(montado * Number(peca.volume_unitario_m3)).toLocaleString('pt-BR')} m³ montados · {percentual.toFixed(0)}%</p></article> }
