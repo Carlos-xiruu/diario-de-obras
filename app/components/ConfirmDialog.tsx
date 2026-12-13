@@ -10,12 +10,13 @@ type ConfirmDialogProps = {
   confirmLabel: string
   busy?: boolean
   danger?: boolean
+  confirmDisabled?: boolean
   children?: React.ReactNode
   onCancel: () => void
   onConfirm: () => void
 }
 
-export function ConfirmDialog({ open, title, description, confirmLabel, busy = false, danger = false, children, onCancel, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, description, confirmLabel, busy = false, danger = false, confirmDisabled = false, children, onCancel, onConfirm }: ConfirmDialogProps) {
   const titleId = useId()
   const descriptionId = useId()
   const cancelButton = useRef<HTMLButtonElement>(null)
@@ -39,7 +40,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel, busy = f
       {children}
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button ref={cancelButton} type="button" disabled={busy} onClick={onCancel} className={buttonClass('secondary')}>Voltar</button>
-        <button type="button" disabled={busy} onClick={onConfirm} className={buttonClass(danger ? 'danger' : 'success')}>{busy ? 'Processando...' : confirmLabel}</button>
+        <button type="button" disabled={busy || confirmDisabled} onClick={onConfirm} className={buttonClass(danger ? 'danger' : 'success')}>{busy ? 'Processando...' : confirmLabel}</button>
       </div>
     </div>
   </div>

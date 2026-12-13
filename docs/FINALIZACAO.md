@@ -42,6 +42,7 @@
 - `supabase/tests/montagem-diaria-local.sql`
 - `supabase/tests/rls-local.sql`
 - `supabase/tests/montagem-concorrencia-local.mjs`
+- `supabase/tests/excluir-obra-local.sql`: exclusão de obra com todo o histórico (pendente de execução na stack local).
 - `npm run lint` e `npm run typecheck`: aprovados após os ajustes finais.
 - `npm test`: 9 testes aprovados.
 - `npm run build`: aprovado.
@@ -52,7 +53,7 @@
 
 ## Publicação segura
 
-Não fazer deploy automático somente com o push enquanto o banco remoto ainda estiver no schema legado. Antes do deploy, desative a integração de deploy automático ou mantenha a aplicação anterior ativa; faça backup lógico e restaure-o em staging isolado. Execute o preflight de vínculo, confira 73 candidatos e a pendência única, aplique `20260308000100` e `20260308000200`, registre o administrador com `authorize-existing-user.sql`, aplique o hardening `20260308000300`, e só então aplique as migrations `20260308000400` a `20260308000600`. Em staging, valide RLS, montagem, concorrência, catálogo e PDFs autenticados. Corrija e aprove o fluxo de sessão SSR antes da liberação da nova aplicação. A importação histórica ambígua deve permanecer somente em prévia.
+Não fazer deploy automático somente com o push enquanto o banco remoto ainda estiver no schema legado. Antes do deploy, desative a integração de deploy automático ou mantenha a aplicação anterior ativa; faça backup lógico e restaure-o em staging isolado. Execute o preflight de vínculo, confira 73 candidatos e a pendência única, aplique `20260308000100` e `20260308000200`, registre o administrador com `authorize-existing-user.sql`, aplique o hardening `20260308000300`, e só então aplique as migrations `20260308000400` a `20260308000700`. Em staging, valide RLS, montagem, concorrência, catálogo e PDFs autenticados. Corrija e aprove o fluxo de sessão SSR antes da liberação da nova aplicação. A importação histórica ambígua deve permanecer somente em prévia.
 
 ## Arquivos Principais
 

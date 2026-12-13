@@ -14,7 +14,7 @@ export type DiarioPendente = {
   ultimoErro?: string
 }
 
-export type ResultadoSincronizacao = { enviados: number; comPecas: number; falhas: number }
+export type ResultadoSincronizacao = { enviados: number; comPecas: number; falhas: number; descartados: number }
 
 function normalizar(item: unknown): DiarioPendente {
   const registro = item as Partial<DiarioPendente>
@@ -75,7 +75,7 @@ async function enviarItem(item: DiarioPendente) {
 let sincronizando: Promise<ResultadoSincronizacao> | null = null
 
 async function executarSincronizacao(): Promise<ResultadoSincronizacao> {
-  const resultado: ResultadoSincronizacao = { enviados: 0, comPecas: 0, falhas: 0 }
+  const resultado: ResultadoSincronizacao = { enviados: 0, comPecas: 0, falhas: 0, descartados: 0 }
   for (const item of lerFila()) {
     try {
       await enviarItem(item)
@@ -83,6 +83,11 @@ async function executarSincronizacao(): Promise<ResultadoSincronizacao> {
       resultado.enviados += 1
       if (item.pecas.length > 0) resultado.comPecas += 1
     } catch (error) {
+      if ((error as { code?: string })?.code === '23503') {
+        gravarFila(lerFila().filter((pendente) => pendente.id !== item.id))
+        resultado.descartados += 1
+        continue
+      }
       const mensagem = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? error)
       gravarFila(lerFila().map((pendente) => pendente.id === item.id ? { ...pendente, ultimoErro: mensagem } : pendente))
       resultado.falhas += 1
@@ -95,7 +100,7 @@ export function sincronizarFila(): Promise<ResultadoSincronizacao> {
   if (sincronizando) return sincronizando
   const tarefa = typeof navigator !== 'undefined' && navigator.locks
     ? (async () => {
-        let resultado: ResultadoSincronizacao = { enviados: 0, comPecas: 0, falhas: 0 }
+        let resultado: ResultadoSincronizacao = { enviados: 0, comPecas: 0, falhas: 0, descartados: 0 }
         await navigator.locks.request(CHAVE_FILA, async () => { resultado = await executarSincronizacao() })
         return resultado
       })()

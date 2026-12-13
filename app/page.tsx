@@ -4,12 +4,13 @@ import { useState, useEffect } from "react";
 import Link from 'next/link';
 import { getErrorMessage } from '@/lib/errors';
 import { buscarAcessoAtual } from '@/lib/services/acessos';
-import { atualizarObra, listarObras } from '@/lib/services/obras';
+import { atualizarObra, excluirObra, listarObras } from '@/lib/services/obras';
 import type { Obra, PapelUsuario } from '@/lib/types';
 import { diarioUrl } from '@/lib/obras-navigation';
 import { canManageObras } from '@/lib/permissions';
 import { Alert, Button, ButtonLink, EmptyState, Field, Page, PageHeader, inputClass } from './components/ui';
-import { IconBoxes, IconBuilding, IconChart, IconFileText, IconHistory, IconMapPin, IconPencil, IconPlus } from './components/icons';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import { IconBoxes, IconBuilding, IconChart, IconFileText, IconHistory, IconMapPin, IconPencil, IconPlus, IconTrash } from './components/icons';
 
 export default function Home() {
   const [obras, setObras] = useState<Obra[] | null>(null);
@@ -19,6 +20,11 @@ export default function Home() {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editNome, setEditNome] = useState("");
   const [editCidade, setEditCidade] = useState("");
+
+  const [obraExcluindo, setObraExcluindo] = useState<Obra | null>(null);
+  const [nomeConfirmacao, setNomeConfirmacao] = useState("");
+  const [excluindo, setExcluindo] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   const carregarObras = async () => {
     try {
@@ -71,6 +77,29 @@ export default function Home() {
     }
   };
 
+  const abrirExclusao = (obra: Obra) => {
+    setObraExcluindo(obra);
+    setNomeConfirmacao("");
+  };
+
+  const confirmarExclusao = async () => {
+    if (!obraExcluindo) return;
+    setExcluindo(true);
+    try {
+      const resultado = await excluirObra(obraExcluindo.id, nomeConfirmacao);
+      setAviso(`Obra "${resultado.nome_obra}" excluída com ${resultado.diarios} diário(s), ${resultado.pecas} peça(s) e ${resultado.importacoes} importação(ões) de planilha.`);
+      setObraExcluindo(null);
+      setEditandoId(null);
+      await carregarObras();
+    } catch (error) {
+      alert(`Erro ao excluir obra: ${getErrorMessage(error, 'Tente novamente.')}`);
+    } finally {
+      setExcluindo(false);
+    }
+  };
+
+  const nomeConfere = Boolean(obraExcluindo) && nomeConfirmacao.trim().toLowerCase() === obraExcluindo?.nome_obra.trim().toLowerCase();
+
   const podeGerenciar = canManageObras(papel);
 
   return (
@@ -86,6 +115,7 @@ export default function Home() {
       />
 
       {erro && <Alert tone="error">{erro}</Alert>}
+      {aviso && <Alert tone="success" onClose={() => setAviso(null)}>{aviso}</Alert>}
 
       {obras === null ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
@@ -105,6 +135,7 @@ export default function Home() {
                     <Button type="submit" block>Salvar</Button>
                     <Button variant="secondary" block onClick={() => setEditandoId(null)}>Cancelar</Button>
                   </div>
+                  <Button variant="danger-outline" size="sm" block onClick={() => abrirExclusao(obra)}><IconTrash size={15} />Excluir obra e histórico</Button>
                 </form>
               ) : (
                 <>
@@ -139,6 +170,24 @@ export default function Home() {
           )}
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(obraExcluindo)}
+        title="Excluir obra e todo o histórico"
+        description="Serão apagados definitivamente a obra, todos os seus diários, as peças lançadas, o catálogo importado e a auditoria de montagem. Não há como desfazer."
+        confirmLabel="Excluir definitivamente"
+        danger
+        busy={excluindo}
+        confirmDisabled={!nomeConfere}
+        onCancel={() => setObraExcluindo(null)}
+        onConfirm={() => void confirmarExclusao()}
+      >
+        {obraExcluindo && <>
+          <p className="mt-3 text-sm text-ink-muted">Se precisar guardar o histórico, <Link href={`/obras/${obraExcluindo.id}/relatorios`} className="font-medium text-brand-300 underline">baixe o PDF consolidado</Link> antes de excluir.</p>
+          <Field label={`Digite o nome da obra para confirmar: ${obraExcluindo.nome_obra}`} className="mt-4">
+            <input autoComplete="off" value={nomeConfirmacao} onChange={(event) => setNomeConfirmacao(event.target.value)} className={inputClass} />
+          </Field>
+        </>}
+      </ConfirmDialog>
     </Page>
   );
 }

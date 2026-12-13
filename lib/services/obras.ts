@@ -32,7 +32,10 @@ export async function atualizarObra(id: string, input: Pick<Obra, 'nome_obra' | 
   if (error) throw error
 }
 
-export async function excluirObra(id: string): Promise<void> {
-  const { error } = await getSupabaseClient().from('obras').delete().eq('id', id)
+export type ResultadoExclusaoObra = { obra_id: string; nome_obra: string; diarios: number; itens_montagem: number; pecas: number; importacoes: number }
+
+export async function excluirObra(id: string, nomeConfirmacao: string): Promise<ResultadoExclusaoObra> {
+  const { data, error } = await getSupabaseClient().rpc('excluir_obra', { p_obra_id: id, p_nome_confirmacao: nomeConfirmacao })
   if (error) throw error
+  return data as ResultadoExclusaoObra
 }

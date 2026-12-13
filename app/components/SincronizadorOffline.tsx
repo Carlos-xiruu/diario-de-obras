@@ -19,7 +19,7 @@ export function SincronizadorOffline() {
     setSincronizando(true)
     try {
       const atual = await sincronizarFila()
-      if (atual.enviados > 0 || atual.falhas > 0) setResultado(atual)
+      if (atual.enviados > 0 || atual.falhas > 0 || atual.descartados > 0) setResultado(atual)
     } finally {
       setSincronizando(false)
     }
@@ -58,11 +58,12 @@ export function SincronizadorOffline() {
   const mensagemResultado = resultado && [
     resultado.enviados > 0 && `${resultado.enviados} diário(s) enviado(s) ao servidor.`,
     resultado.comPecas > 0 && 'As peças foram salvas como rascunho: abra o diário e confirme para debitar o saldo.',
+    resultado.descartados > 0 && `${resultado.descartados} diário(s) descartado(s): a obra foi excluída.`,
     resultado.falhas > 0 && `${resultado.falhas} diário(s) não foram enviados e continuam guardados no celular.`,
   ].filter(Boolean).join(' ')
 
   return <div role="status" className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-md items-start gap-3 rounded-xl border border-line-strong bg-surface p-3.5 text-sm text-ink shadow-lg print:hidden">
-    <span className="mt-px shrink-0 text-amber-300">{sincronizando ? <IconSpinner size={18} /> : resultado && resultado.falhas === 0 ? <IconCheck size={18} className="text-emerald-300" /> : <IconCloud size={18} />}</span>
+    <span className="mt-px shrink-0 text-amber-300">{sincronizando ? <IconSpinner size={18} /> : resultado && resultado.falhas === 0 && resultado.descartados === 0 ? <IconCheck size={18} className="text-emerald-300" /> : <IconCloud size={18} />}</span>
     <div className="min-w-0 flex-1">
       {sincronizando
         ? `Enviando ${pendentes} diário(s) guardado(s) no celular...`
