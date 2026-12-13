@@ -136,6 +136,11 @@ async function finish(writer: Writer) {
 
 export function reportFilename(prefix: string, name: string, suffix: string) { return `${prefix}-${name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/(^-|-$)/g, '').toLowerCase()}-${suffix}.pdf` }
 
+export function contentDisposition(filename: string) {
+  const ascii = filename.replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '') || 'relatorio.pdf'
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`
+}
+
 const estados: Record<string, string> = { rascunho: 'Rascunho', confirmado: 'Confirmado', cancelado: 'Cancelado', legado: 'Legado' }
 
 function volumeDoDiario(diario: Pick<Diario, 'montagem_status' | 'volume_estruturado_m3' | 'm3_montado'>) {

@@ -2,8 +2,9 @@
 
 import { useParams } from 'next/navigation'
 import { useState } from 'react'
-import { Alert, Button, ButtonAnchor, Card, CardTitle, Field, Page, PageHeader, inputClass } from '@/app/components/ui'
+import { Alert, Button, Card, CardTitle, Field, Page, PageHeader, inputClass } from '@/app/components/ui'
 import { IconDownload } from '@/app/components/icons'
+import { BotaoPdf } from '@/app/components/BotaoPdf'
 
 export default function RelatoriosObraPage() {
   const { id } = useParams<{ id: string }>(); const [inicio, setInicio] = useState(''); const [fim, setFim] = useState(''); const invalido = Boolean(inicio && fim && inicio > fim)
@@ -19,7 +20,7 @@ export default function RelatoriosObraPage() {
       {invalido && <div className="mt-4"><Alert tone="error">A data inicial deve ser anterior ou igual à final.</Alert></div>}
       {invalido
         ? <Button disabled block size="lg" className="mt-6"><IconDownload size={18} />Baixar PDF consolidado</Button>
-        : <ButtonAnchor href={`/api/obras/${id}/relatorios/consolidado?${query}`} block size="lg" className="mt-6"><IconDownload size={18} />Baixar PDF consolidado</ButtonAnchor>}
+        : <BotaoPdf url={`/api/obras/${id}/relatorios/consolidado?${query}`} nomePadrao="relatorio-obra.pdf" block size="lg" className="mt-6">Baixar PDF consolidado</BotaoPdf>}
     </Card>
   </Page>
 }

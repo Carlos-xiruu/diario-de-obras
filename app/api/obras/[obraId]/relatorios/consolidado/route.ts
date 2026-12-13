@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { gerarPdfConsolidado, reportFilename } from '@/lib/pdf/relatorios'
+import { gerarPdfConsolidado, contentDisposition, reportFilename } from '@/lib/pdf/relatorios'
 import { carregarRelatorioObra } from '@/lib/services/relatorios'
 import { requireAuthorizedUser } from '@/lib/supabase-server'
 
@@ -19,7 +19,7 @@ export async function GET(request: Request, context: { params: Promise<{ obraId:
     if (!dados.metricas.obra) return NextResponse.json({ error: 'Obra não encontrada.' }, { status: 404 })
     const pdf = await gerarPdfConsolidado({ obra: dados.metricas.obra, inicio, fim, resumo: dados.resumo, montadas: dados.estruturados.reduce((total, item) => total + Number(item.quantidade), 0), porDia: dados.porDia, porPavimento: dados.porPavimento, porTipo: dados.porTipo })
     const suffix = inicio && fim ? `${inicio}-${fim}` : 'periodo-completo'
-    return new NextResponse(pdf, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${reportFilename('relatorio-obra', dados.metricas.obra.nome_obra, suffix)}"`, 'Cache-Control': 'no-store' } })
+    return new NextResponse(pdf, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': contentDisposition(reportFilename('relatorio-obra', dados.metricas.obra.nome_obra, suffix)), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
   } catch {
     return NextResponse.json({ error: 'Não foi possível gerar o relatório consolidado.' }, { status: 500 })
   }

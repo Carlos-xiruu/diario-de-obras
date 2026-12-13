@@ -6,6 +6,17 @@ const withPWA = withPWAInit({
   aggressiveFrontEndNavCaching: true,
   reloadOnOnline: true,
   disable: process.env.NODE_ENV === "development", // O Service Worker só ativa na Vercel para não atrapalhar seus testes locais
+  extendDefaultRuntimeCaching: true,
+  workboxOptions: {
+    runtimeCaching: [
+      {
+        // PDFs vão sempre direto ao servidor: o cache padrão de /api/ desiste após 10 s e guardaria relatórios por 24 h.
+        urlPattern: ({ url, sameOrigin }) => sameOrigin && (url.pathname.startsWith("/api/relatorios/") || /^\/api\/obras\/[^/]+\/relatorios\//.test(url.pathname)),
+        handler: "NetworkOnly",
+        method: "GET",
+      },
+    ],
+  },
 });
 
 /** @type {import('next').NextConfig} */

@@ -6,8 +6,9 @@ import { getErrorMessage } from '@/lib/errors';
 import { buscarDiario } from '@/lib/services/diarios';
 import { listarItensMontagemDiario } from '@/lib/services/montagem';
 import type { Diario } from '@/lib/types';
-import { Alert, Button, ButtonAnchor, ButtonLink, Card, LoadingState, Page, PageHeader, StatusBadge, rowClass, tableClass, theadClass } from '@/app/components/ui';
-import { IconDownload, IconPencil } from '@/app/components/icons';
+import { Alert, Button, ButtonLink, Card, LoadingState, Page, PageHeader, StatusBadge, rowClass, tableClass, theadClass } from '@/app/components/ui';
+import { IconPencil } from '@/app/components/icons';
+import { BotaoPdf } from '@/app/components/BotaoPdf';
 
 export default function VisualizarDiario() {
   const params = useParams();
@@ -70,7 +71,7 @@ export default function VisualizarDiario() {
         title={item.obra || 'Sem nome'}
         actions={<>
           <ButtonLink href={`/editar/${id}`} variant="secondary"><IconPencil size={16} />Editar</ButtonLink>
-          <ButtonAnchor href={`/api/relatorios/diarios/${id}`}><IconDownload size={17} />Baixar PDF</ButtonAnchor>
+          <BotaoPdf url={`/api/relatorios/diarios/${id}`} nomePadrao="diario.pdf">Baixar PDF</BotaoPdf>
         </>}
       />
       <h1 className="hidden border-b-2 border-black pb-3 text-2xl font-bold uppercase print:block">Diário de Obra - {item.obra || 'Sem nome'}</h1>
