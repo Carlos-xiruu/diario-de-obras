@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ExcelJS from 'exceljs'
-import { parseBaseMontagem } from '../lib/importacao-aedifica.mjs'
+import { gerarPlanilhaModelo, parseBaseMontagem } from '../lib/importacao-aedifica.mjs'
 
 async function aedificaWorkbookBuffer() {
   const workbook = new ExcelJS.Workbook()
@@ -72,4 +72,64 @@ test('mantem fora da base os tres excedentes sem pavimento confirmado', async ()
   assert.equal(result.items.filter((item) => item.codigo === 'LP003').reduce((total, item) => total + item.quantidade_prevista, 0), 94)
   assert.equal(result.items.filter((item) => item.codigo === 'LP019').reduce((total, item) => total + item.quantidade_prevista, 0), 8)
   assert.equal(result.items.filter((item) => item.codigo === 'LP040').reduce((total, item) => total + item.quantidade_prevista, 0), 137)
+})
+
+async function workbookBuffer(sheets) {
+  const workbook = new ExcelJS.Workbook()
+  for (const [name, rows] of sheets) workbook.addWorksheet(name).addRows(rows)
+  return workbook.xlsx.writeBuffer()
+}
+
+test('a planilha modelo gerada pelo app é aceita pelo importador', async () => {
+  const result = await parseBaseMontagem(await gerarPlanilhaModelo())
+
+  assert.equal(result.errors.length, 0)
+  assert.equal(result.warnings.length, 0)
+  assert.equal(result.sheetName, 'Base Montagem')
+  assert.equal(result.items.length, 3)
+  assert.equal(result.totals.quantidade_prevista, 44)
+})
+
+test('aceita planilha genérica com outra aba, nomes alternativos e sem coluna de tipo', async () => {
+  const buffer = await workbookBuffer([
+    ['Capa', [['Obra de teste'], ['Emitido em 01/12/2026']]],
+    ['Planilha1', [
+      ['Relação de peças'],
+      ['Local', 'Código da peça', 'Quantidade', 'Volume total (m³)'],
+      ['Térreo', 'vr006', 4, '2,08'],
+      ['Térreo', 'PL010', 2, 1.7],
+      ['Cobertura', '123', 0, 0],
+    ]],
+  ])
+  const result = await parseBaseMontagem(buffer)
+
+  assert.equal(result.errors.length, 0)
+  assert.equal(result.sheetName, 'Planilha1')
+  assert.equal(result.headersAtRow, 2)
+  assert.deepEqual(result.items.map((item) => [item.codigo, item.tipo, item.volume_unitario_m3]), [['VR006', 'VR', 0.52], ['PL010', 'PL', 0.85], ['123', 'SEM TIPO', 0]])
+  assert.equal(result.totals.volume_previsto_m3, 3.78)
+  assert.equal(result.warnings.length, 2)
+})
+
+test('prioriza a aba Base Montagem quando outra aba também tem as colunas', async () => {
+  const cabecalho = ['PAVIMENTO', 'TIPO', 'CODIGO', 'QTD', 'VOL UNIT']
+  const result = await parseBaseMontagem(await workbookBuffer([
+    ['Resumo', [cabecalho, ['Resumo', 'XX', 'XX001', 1, 1]]],
+    ['Base Montagem', [cabecalho, ['Térreo', 'VR', 'VR001', 2, 0.5]]],
+  ]))
+
+  assert.equal(result.sheetName, 'Base Montagem')
+  assert.deepEqual(result.items.map((item) => item.codigo), ['VR001'])
+})
+
+test('aponta linha sem volume e recusa planilha sem as colunas necessárias', async () => {
+  const semVolume = await parseBaseMontagem(await workbookBuffer([
+    ['Peças', [['PAVIMENTO', 'CODIGO', 'QTD', 'VOL UNIT'], ['Térreo', 'VR001', 2, null]]],
+  ]))
+  assert.deepEqual(semVolume.errors, [{ line: 2, message: 'Informe o volume unitário ou o volume total da peça.' }])
+
+  await assert.rejects(
+    async () => parseBaseMontagem(await workbookBuffer([['Peças', [['Nome', 'Quantidade'], ['Viga', 2]]]])),
+    /Baixe a planilha modelo/,
+  )
 })

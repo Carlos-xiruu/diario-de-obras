@@ -8,6 +8,8 @@ import { Button, cx } from './ui'
 type Props = {
   url: string
   nomePadrao?: string
+  tipo?: string
+  rotuloArquivo?: string
   children: ReactNode
   variant?: 'primary' | 'secondary'
   size?: 'sm' | 'md' | 'lg'
@@ -16,7 +18,7 @@ type Props = {
   className?: string
 }
 
-export function BotaoPdf({ url, nomePadrao, children, variant = 'primary', size, block, disabled, className }: Props) {
+export function BotaoPdf({ url, nomePadrao, tipo = 'application/pdf', rotuloArquivo = 'PDF', children, variant = 'primary', size, block, disabled, className }: Props) {
   const [gerando, setGerando] = useState(false)
   const [pronto, setPronto] = useState<PdfGerado | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -35,11 +37,11 @@ export function BotaoPdf({ url, nomePadrao, children, variant = 'primary', size,
     setGerando(true)
     try {
       liberarPdf(ultimo.current)
-      const pdf = await gerarPdf(url, nomePadrao)
+      const pdf = await gerarPdf(url, nomePadrao, tipo)
       ultimo.current = pdf
       await entregar(pdf)
     } catch (error) {
-      setErro(error instanceof Error ? error.message : 'Não foi possível gerar o PDF.')
+      setErro(error instanceof Error ? error.message : 'Não foi possível gerar o arquivo.')
     } finally {
       setGerando(false)
     }
@@ -47,9 +49,9 @@ export function BotaoPdf({ url, nomePadrao, children, variant = 'primary', size,
 
   return <div className={cx('flex flex-col gap-1.5', block && 'w-full', className)}>
     {pronto
-      ? <Button variant="success" size={size} block={block} onClick={() => void entregar(pronto)}><IconShare size={17} />Abrir / salvar PDF</Button>
-      : <Button variant={variant} size={size} block={block} loading={gerando} disabled={disabled} onClick={() => void gerar()}>{!gerando && <IconDownload size={17} />}{gerando ? 'Gerando PDF...' : children}</Button>}
-    {pronto && <p className="text-xs text-ink-muted print:hidden">PDF pronto. Toque no botão para abrir ou salvar em Arquivos.</p>}
+      ? <Button variant="success" size={size} block={block} onClick={() => void entregar(pronto)}><IconShare size={17} />Abrir / salvar {rotuloArquivo}</Button>
+      : <Button variant={variant} size={size} block={block} loading={gerando} disabled={disabled} onClick={() => void gerar()}>{!gerando && <IconDownload size={17} />}{gerando ? `Gerando ${rotuloArquivo}...` : children}</Button>}
+    {pronto && <p className="text-xs text-ink-muted print:hidden">{rotuloArquivo} pronto. Toque no botão para abrir ou salvar em Arquivos.</p>}
     {erro && <p role="alert" className="text-xs text-red-300 print:hidden">{erro}</p>}
   </div>
 }

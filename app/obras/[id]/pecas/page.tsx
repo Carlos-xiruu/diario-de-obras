@@ -2,6 +2,7 @@
 
 import { Alert, Badge, Button, ButtonLink, Card, CardTitle, Page, PageHeader, StatCard, inputClass, rowClass, tableClass, theadClass } from '@/app/components/ui'
 import { FileInput } from '@/app/components/FileInput'
+import { BotaoPdf } from '@/app/components/BotaoPdf'
 import { IconCheck, IconSearch, IconSheet } from '@/app/components/icons'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useParams } from 'next/navigation'
@@ -20,7 +21,12 @@ type Preview = {
   locations: string[]
   types: string[]
   errors: { line: number; message: string }[]
+  warnings?: string[]
+  sheetName?: string
+  columns?: Record<string, string>
 }
+
+const NOMES_COLUNAS: Record<string, string> = { pavimento: 'Pavimento', tipo: 'Tipo', codigo: 'Código', quantidade: 'Quantidade', volumeUnitario: 'Volume unitário', volumeTotal: 'Volume total' }
 
 export default function PecasDaObraPage() {
   const params = useParams<{ id: string }>()
@@ -131,14 +137,17 @@ export default function PecasDaObraPage() {
       <StatCard label="Tipos" value={tipos.length.toString()} />
     </section>
     {canManageObras(papel) && <Card>
-      <CardTitle description="A importação só é gravada depois da confirmação da prévia.">Importar planilha de peças</CardTitle>
+      <CardTitle description="Planilha .xlsx com uma linha por peça e as colunas pavimento, código, quantidade e volume (tipo é opcional). A importação só é gravada depois da confirmação da prévia.">Importar planilha de peças</CardTitle>
+      <div className="mb-4"><BotaoPdf url="/api/catalogo/modelo" nomePadrao="modelo-pecas.xlsx" tipo="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" rotuloArquivo="planilha" variant="secondary" size="sm">Baixar planilha modelo</BotaoPdf></div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <FileInput accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" file={arquivo} onChange={(file) => { setArquivo(file); setPreview(null); setHash(null) }} />
         <Button disabled={!arquivo} loading={processando && !preview} onClick={enviarParaPrevia} className="shrink-0">{processando && !preview ? 'Validando...' : 'Validar planilha'}</Button>
       </div>
       {preview && <div className="mt-5 rounded-lg border border-line bg-field p-4">
         <p className="font-medium text-ink">Prévia: {preview.totals.grupos} grupos, {preview.totals.quantidade_prevista} unidades, {preview.totals.volume_previsto_m3.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³</p>
-        <p className="mt-1 text-sm text-ink-muted">{preview.locations.length} pavimentos e {preview.types.length} tipos identificados.</p>
+        <p className="mt-1 text-sm text-ink-muted">{preview.locations.length} pavimentos e {preview.types.length} tipos identificados{preview.sheetName ? ` na aba "${preview.sheetName}"` : ''}.</p>
+        {preview.columns && <p className="mt-1 text-xs text-ink-subtle">Colunas reconhecidas: {Object.entries(preview.columns).map(([campo, coluna]) => `${NOMES_COLUNAS[campo] ?? campo} = "${coluna}"`).join(' · ')}</p>}
+        {preview.warnings && preview.warnings.length > 0 && <div className="mt-3"><Alert tone="warning"><ul className="space-y-0.5">{preview.warnings.map((aviso) => <li key={aviso}>{aviso}</li>)}</ul></Alert></div>}
         {preview.errors.length > 0
           ? <div className="mt-3"><Alert tone="error"><ul className="space-y-0.5">{preview.errors.slice(0, 8).map((item) => <li key={`${item.line}-${item.message}`}>Linha {item.line}: {item.message}</li>)}</ul></Alert></div>
           : <Button variant="success" block loading={processando} onClick={confirmarImportacao} className="mt-4"><IconCheck size={17} />Confirmar importação</Button>}

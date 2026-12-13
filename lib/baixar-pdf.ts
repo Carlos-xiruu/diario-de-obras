@@ -13,30 +13,30 @@ function nomeDoArquivo(resposta: Response, padrao: string): string {
   return simples ? simples[1] : padrao
 }
 
-export async function gerarPdf(endereco: string, nomePadrao = 'relatorio.pdf'): Promise<PdfGerado> {
+export async function gerarPdf(endereco: string, nomePadrao = 'relatorio.pdf', tipoEsperado = 'application/pdf'): Promise<PdfGerado> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    throw new Error('O PDF é gerado no servidor e exige conexão com a internet.')
+    throw new Error('O arquivo é gerado no servidor e exige conexão com a internet.')
   }
 
   let resposta: Response
   try {
-    resposta = await fetch(endereco, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/pdf' } })
+    resposta = await fetch(endereco, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: tipoEsperado } })
   } catch {
-    throw new Error('Não foi possível conectar ao servidor para gerar o PDF. Verifique a internet e tente novamente.')
+    throw new Error('Não foi possível conectar ao servidor para gerar o arquivo. Verifique a internet e tente novamente.')
   }
 
   const tipo = resposta.headers.get('Content-Type') ?? ''
-  if (!resposta.ok || !tipo.includes('application/pdf')) {
+  if (!resposta.ok || !tipo.includes(tipoEsperado)) {
     if (resposta.redirected && new URL(resposta.url).pathname === '/login') {
-      throw new Error('Sua sessão expirou. Entre novamente para gerar o PDF.')
+      throw new Error('Sua sessão expirou. Entre novamente para baixar o arquivo.')
     }
     const corpo = tipo.includes('application/json') ? await resposta.json().catch(() => null) as { error?: string } | null : null
-    throw new Error(corpo?.error ?? 'Não foi possível gerar o PDF. Tente novamente.')
+    throw new Error(corpo?.error ?? 'Não foi possível gerar o arquivo. Tente novamente.')
   }
 
   const conteudo = await resposta.blob()
-  if (conteudo.size === 0) throw new Error('O servidor devolveu um PDF vazio. Tente novamente.')
-  const arquivo = new File([conteudo], nomeDoArquivo(resposta, nomePadrao), { type: 'application/pdf' })
+  if (conteudo.size === 0) throw new Error('O servidor devolveu um arquivo vazio. Tente novamente.')
+  const arquivo = new File([conteudo], nomeDoArquivo(resposta, nomePadrao), { type: tipoEsperado })
   return { arquivo, url: URL.createObjectURL(arquivo) }
 }
 
