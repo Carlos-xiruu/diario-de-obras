@@ -4,13 +4,13 @@ import { useState, useEffect } from "react";
 import imageCompression from 'browser-image-compression';
 import { buildDiarioPayload } from '@/lib/diario-payload';
 import { atualizarDiario, criarDiario } from '@/lib/services/diarios';
+import { estaNaFila, removerDaFila, salvarNaFila } from '@/lib/fila-offline';
 import { aplicarMontagemDiario, type MontagemSelecionada } from '@/lib/services/montagem';
 import { MontagemPecas } from '@/app/components/MontagemPecas';
+import { BotaoPdf } from '@/app/components/BotaoPdf';
 import { ConfirmDialog } from '@/app/components/ConfirmDialog';
 import { Alert, Button, Card, CardTitle, Field, Page, PageHeader, inputClass } from '@/app/components/ui';
-import { IconCamera, IconCheck, IconCloud, IconCloudRain, IconDownload, IconInfo, IconPlus, IconRefresh, IconSave, IconShare, IconSpinner, IconSun, IconUsers, IconX } from '@/app/components/icons';
-import { getSupabaseClient } from '@/lib/supabase';
-import type { DiarioInput } from '@/lib/types';
+import { IconCamera, IconCheck, IconCloud, IconCloudRain, IconDownload, IconInfo, IconPlus, IconSave, IconShare, IconSpinner, IconSun, IconUsers, IconX } from '@/app/components/icons';
 
 
 export default function NovoDiario() {
@@ -37,10 +37,14 @@ export default function NovoDiario() {
   const [totalAcumuladoM3, setTotalAcumuladoM3] = useState("");
   const [qtdTotalPu, setQtdTotalPu] = useState("");
   const [pecasMontadas, setPecasMontadas] = useState<MontagemSelecionada[]>([]);
+  const [pecasReservadas, setPecasReservadas] = useState<MontagemSelecionada[]>([]);
+  const [temItensSalvos, setTemItensSalvos] = useState(false);
+  const [montagemConfirmada, setMontagemConfirmada] = useState(false);
+  const [online, setOnline] = useState(true);
   const [confirmacaoAberta, setConfirmacaoAberta] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
 
-  const [pendentes, setPendentes] = useState<DiarioInput[]>([]);
+  const [idFila, setIdFila] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -48,12 +52,20 @@ export default function NovoDiario() {
       setObraId(params.get("obraId"));
       if (params.get("obra")) setObra(params.get("obra") || "");
       if (params.get("cidade")) setCidade(params.get("cidade") || "");
-
-      const filaOffline = JSON.parse(localStorage.getItem('diarios_offline') || '[]') as DiarioInput[];
-      setPendentes(filaOffline);
     }, 0);
 
     return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const atualizarConexao = () => setOnline(navigator.onLine);
+    atualizarConexao();
+    window.addEventListener('online', atualizarConexao);
+    window.addEventListener('offline', atualizarConexao);
+    return () => {
+      window.removeEventListener('online', atualizarConexao);
+      window.removeEventListener('offline', atualizarConexao);
+    };
   }, []);
 
   const adicionarMontador = () => {
@@ -94,8 +106,8 @@ export default function NovoDiario() {
   };
 
   const exportarPDF = () => {
-    if (idSalvo && navigator.onLine) {
-      window.location.href = `/api/relatorios/diarios/${idSalvo}`;
+    if (navigator.onLine) {
+      setMensagem('Salve o diário primeiro: o PDF é gerado a partir do registro salvo no servidor.');
       return;
     }
     window.print();
@@ -121,32 +133,6 @@ export default function NovoDiario() {
     }
   };
 
-  const sincronizarPendentes = async () => {
-    if (!navigator.onLine) {
-      if (pecasMontadas.length > 0) {
-        alert('A confirmação de peças exige conexão. O saldo não foi alterado.');
-        setEnviando(false);
-        return;
-      }
-      alert("Você ainda está sem internet! Conecte-se a uma rede para sincronizar.");
-      return;
-    }
-
-    setEnviando(true);
-    try {
-      const { error } = await getSupabaseClient().from('diarios').insert(pendentes);
-      if (error) throw error;
-
-      alert(`${pendentes.length} diário(s) sincronizado(s) com sucesso!`);
-      localStorage.removeItem('diarios_offline');
-      setPendentes([]);
-    } catch (error) {
-      alert("Erro ao sincronizar: " + (error as Error).message);
-    } finally {
-      setEnviando(false);
-    }
-  };
-
   const salvarDiario = async (e: React.FormEvent) => {
     e.preventDefault();
     setEnviando(true);
@@ -157,21 +143,55 @@ export default function NovoDiario() {
     });
 
     if (!navigator.onLine) {
-      const novaFila = [...pendentes, payload];
-      localStorage.setItem('diarios_offline', JSON.stringify(novaFila));
-      setPendentes(novaFila);
-      alert("Você está sem conexão. O diário foi salvo na memória do celular. Clique em 'Sincronizar' quando a internet voltar.");
+      if (idSalvo || (idFila && !estaNaFila(idFila))) {
+        alert("Você está sem conexão. Este diário já está no servidor: aguarde a conexão para salvar as alterações.");
+        setEnviando(false);
+        return;
+      }
+      if (!payload.obra_id) {
+        alert("Selecione uma obra cadastrada antes de salvar o diário.");
+        setEnviando(false);
+        return;
+      }
+      const item = salvarNaFila(payload, pecasMontadas, idFila ?? undefined);
+      setIdFila(item.id);
+      alert(pecasMontadas.length > 0
+        ? "Você está sem conexão. O diário e as peças foram guardados no celular e serão enviados automaticamente quando a internet voltar. As peças chegam como rascunho: depois confirme o diário para debitar o saldo."
+        : "Você está sem conexão. O diário foi guardado no celular e será enviado automaticamente quando a internet voltar.");
       setEnviando(false);
       return;
     }
 
     try {
-      const diarioId = idSalvo ?? (await criarDiario(payload)).id;
-      if (idSalvo) await atualizarDiario(idSalvo, payload);
-      if (pecasMontadas.length > 0) await aplicarMontagemDiario(diarioId, pecasMontadas, 'rascunho', crypto.randomUUID());
+      let diarioId = idSalvo;
+      let possuiItensNoServidor = temItensSalvos;
+      if (!diarioId && idFila) {
+        if (estaNaFila(idFila)) {
+          try {
+            await criarDiario(payload, idFila);
+          } catch (error) {
+            if ((error as { code?: string }).code !== '23505') throw error;
+            await atualizarDiario(idFila, payload);
+          }
+          removerDaFila(idFila);
+        } else {
+          await atualizarDiario(idFila, payload);
+        }
+        diarioId = idFila;
+        possuiItensNoServidor = true;
+      } else if (diarioId) {
+        await atualizarDiario(diarioId, payload);
+      } else {
+        diarioId = (await criarDiario(payload)).id;
+      }
+      setIdFila(null);
+      const acao = montagemConfirmada ? 'editar' : 'rascunho';
+      if (pecasMontadas.length > 0 || possuiItensNoServidor || montagemConfirmada) await aplicarMontagemDiario(diarioId, pecasMontadas, acao, crypto.randomUUID());
       setIdSalvo(diarioId);
+      setTemItensSalvos(pecasMontadas.length > 0);
+      if (montagemConfirmada) setPecasReservadas(pecasMontadas);
 
-      alert("Diário salvo como rascunho no banco de dados!");
+      alert(montagemConfirmada ? "Alterações salvas e saldo de peças recalculado!" : "Diário salvo como rascunho no banco de dados!");
     } catch (error) {
       alert("Erro ao salvar: " + (error as Error).message);
     } finally {
@@ -190,6 +210,9 @@ export default function NovoDiario() {
     setEnviando(true);
     try {
       await aplicarMontagemDiario(idSalvo, pecasMontadas, 'confirmar', crypto.randomUUID());
+      setMontagemConfirmada(true);
+      setTemItensSalvos(true);
+      setPecasReservadas(pecasMontadas);
       setMensagem('Diário confirmado e saldo atualizado no servidor.');
       setConfirmacaoAberta(false);
     } catch (error) {
@@ -210,11 +233,6 @@ export default function NovoDiario() {
       <PageHeader back={{ href: '/', label: 'Obras' }} eyebrow="Diário de obra" title={obra || 'Novo diário de montagem'} description={cidade ? `${cidade} · registro de montagem` : 'Preencha os dados do dia de montagem.'} />
       <h1 className="hidden text-2xl font-bold uppercase print:block">Diário de Obra - Montagem</h1>
 
-      {pendentes.length > 0 && (
-        <Alert tone="warning" action={<Button size="sm" variant="secondary" onClick={sincronizarPendentes} loading={enviando}><IconRefresh size={15} />Sincronizar</Button>}>
-          {pendentes.length} diário(s) aguardando conexão para envio.
-        </Alert>
-      )}
 
       {mensagem && <Alert tone="info" onClose={() => setMensagem(null)}>{mensagem}</Alert>}
 
@@ -246,7 +264,7 @@ export default function NovoDiario() {
           <p className="mt-4 hidden border-b border-gray-300 pb-2 print:block"><span className="font-semibold text-gray-600">Clima no dia:</span> <span className="ml-2 uppercase text-black">{clima || "Não informado"}</span></p>
         </Card>
 
-        <MontagemPecas obraId={obraId} value={pecasMontadas} onChange={setPecasMontadas} />
+        <MontagemPecas key={montagemConfirmada ? 'confirmado' : 'rascunho'} obraId={obraId} value={pecasMontadas} onChange={setPecasMontadas} reservados={pecasReservadas} offline={!online} />
 
         <Card className="print:border-0 print:bg-transparent print:p-0 print:shadow-none">
           <CardTitle step={2} description="Equipe, horas e equipamentos utilizados.">Produção e maquinário</CardTitle>
@@ -356,10 +374,12 @@ export default function NovoDiario() {
         </Card>
 
         <Card className="space-y-3 print:hidden">
-          <Button type="submit" size="lg" block loading={enviando}><IconSave size={18} />{enviando ? "Processando..." : "Salvar rascunho"}</Button>
-          {idSalvo && pecasMontadas.length > 0 && <Button variant="success" size="lg" block onClick={confirmarDiario} disabled={enviando}><IconCheck size={18} />Confirmar diário e debitar peças</Button>}
+          <Button type="submit" size="lg" block loading={enviando}><IconSave size={18} />{enviando ? "Processando..." : montagemConfirmada ? "Salvar edição confirmada" : "Salvar rascunho"}</Button>
+          {idSalvo && !montagemConfirmada && pecasMontadas.length > 0 && <Button variant="success" size="lg" block onClick={confirmarDiario} disabled={enviando}><IconCheck size={18} />Confirmar diário e debitar peças</Button>}
           <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" onClick={exportarPDF}><IconDownload size={17} />Salvar PDF</Button>
+            {idSalvo && online
+              ? <BotaoPdf url={`/api/relatorios/diarios/${idSalvo}`} nomePadrao="diario.pdf" variant="secondary" block>Salvar PDF</BotaoPdf>
+              : <Button variant="secondary" onClick={exportarPDF}><IconDownload size={17} />Salvar PDF</Button>}
             <Button variant="secondary" onClick={compartilharDiario}><IconShare size={17} />Compartilhar</Button>
           </div>
         </Card>

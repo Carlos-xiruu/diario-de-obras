@@ -19,12 +19,13 @@ export async function buscarDiario(id: string): Promise<Diario> {
   return data as Diario
 }
 
-export async function criarDiario(input: DiarioInput): Promise<Diario> {
+export async function criarDiario(input: DiarioInput, id?: string): Promise<Diario> {
   if (!input.obra_id) {
     throw new Error('Selecione uma obra cadastrada antes de criar um diário.')
   }
 
-  const { data, error } = await getSupabaseClient().from('diarios').insert(input).select(diarioColumns).single()
+  const linha: DiarioInput & { id?: string } = id ? { ...input, id } : input
+  const { data, error } = await getSupabaseClient().from('diarios').insert(linha).select(diarioColumns).single()
   if (error) throw error
   return data as Diario
 }

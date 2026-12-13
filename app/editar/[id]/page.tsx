@@ -39,6 +39,8 @@ export default function EditarDiario() {
   const [qtdBisnagasPu, setQtdBisnagasPu] = useState("");
   const [diario, setDiario] = useState<Diario | null>(null);
   const [pecasMontadas, setPecasMontadas] = useState<MontagemSelecionada[]>([]);
+  const [pecasReservadas, setPecasReservadas] = useState<MontagemSelecionada[]>([]);
+  const [temItensSalvos, setTemItensSalvos] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [cancelamentoAberto, setCancelamentoAberto] = useState(false);
   const [motivoCancelamento, setMotivoCancelamento] = useState('');
@@ -68,7 +70,10 @@ export default function EditarDiario() {
           setM3Montado(String(data.m3_montado || ""));
             setQtdBisnagasPu(String(data.qtd_bisnagas_pu || ""));
             const itens = await listarItensMontagemDiario(id);
-            setPecasMontadas(itens.map((item) => ({ obra_peca_id: item.obra_peca_id, quantidade: item.quantidade })));
+            const selecionadas = itens.map((item) => ({ obra_peca_id: item.obra_peca_id, quantidade: item.quantidade }));
+            setPecasMontadas(selecionadas);
+            setTemItensSalvos(selecionadas.length > 0);
+            setPecasReservadas(data.montagem_status === 'confirmado' ? itens.filter((item) => item.aplicado).map((item) => ({ obra_peca_id: item.obra_peca_id, quantidade: item.quantidade })) : []);
         }
       } catch (error) {
         alert(`Erro ao carregar dados do diário: ${getErrorMessage(error, 'Tente novamente.')}`);
@@ -103,7 +108,7 @@ export default function EditarDiario() {
     try {
       await atualizarDiario(id, payload);
       const proximaAcao = acao ?? (diario?.montagem_status === 'confirmado' ? 'editar' : 'rascunho');
-      if (pecasMontadas.length > 0 || proximaAcao === 'editar') await aplicarMontagemDiario(id, pecasMontadas, proximaAcao, crypto.randomUUID());
+      if (pecasMontadas.length > 0 || temItensSalvos || proximaAcao === 'editar') await aplicarMontagemDiario(id, pecasMontadas, proximaAcao, crypto.randomUUID());
 
       setMensagem(proximaAcao === 'editar' ? 'Alterações confirmadas e saldo recalculado.' : 'Rascunho salvo no servidor.');
       setDiario((current) => current ? { ...current, montagem_status: proximaAcao === 'confirmar' || proximaAcao === 'editar' ? 'confirmado' : current.montagem_status } : current);
@@ -161,7 +166,7 @@ export default function EditarDiario() {
           </div>
         </Card>
 
-        {diario?.montagem_status !== 'legado' && diario?.montagem_status !== 'cancelado' && <MontagemPecas obraId={obraId} value={pecasMontadas} onChange={setPecasMontadas} />}
+        {diario?.montagem_status !== 'legado' && diario?.montagem_status !== 'cancelado' && <MontagemPecas obraId={obraId} value={pecasMontadas} onChange={setPecasMontadas} reservados={pecasReservadas} />}
 
         <Card>
           <CardTitle step={2}>Produção e maquinário</CardTitle>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Navbar from "./components/Navbar";
+import { SincronizadorOffline } from "./components/SincronizadorOffline";
 
 
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-canvas font-sans text-ink">
         <Navbar />
         {children}
+        <SincronizadorOffline />
       </body>
     </html>
   );
