@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
-import "./globals.css"; 
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
 import Navbar from "./components/Navbar";
 
-// Exportar os metadados separadamente para o Next.js processar melhor
+
 export const metadata: Metadata = {
   title: 'Diário de Obras',
   description: 'Gestão de Montagem de Pré-Moldados',
@@ -12,13 +12,17 @@ export const metadata: Metadata = {
     description: 'Clique para visualizar o relatório detalhado.',
     images: [
       {
-        url: '/og-image.png', // Caminho correto: a pasta 'public' é a raiz
+        url: '/og-image.png',
         width: 800,
         height: 600,
         alt: 'Capa do Diário de Obras',
       },
     ],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#070d18',
 };
 
 export default function RootLayout({
@@ -28,7 +32,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR">
-      <body className="bg-[#020617] text-white min-h-screen">
+      <body className="min-h-screen bg-canvas font-sans text-ink">
         <Navbar />
         {children}
       </body>

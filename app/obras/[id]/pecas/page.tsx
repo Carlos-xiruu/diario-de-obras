@@ -1,6 +1,8 @@
 "use client";
 
-import Link from 'next/link'
+import { Alert, Badge, Button, ButtonLink, Card, CardTitle, Page, PageHeader, StatCard, inputClass, rowClass, tableClass, theadClass } from '@/app/components/ui'
+import { FileInput } from '@/app/components/FileInput'
+import { IconCheck, IconSearch, IconSheet } from '@/app/components/icons'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { getErrorMessage } from '@/lib/errors'
@@ -114,35 +116,68 @@ export default function PecasDaObraPage() {
   const itensPagina = filtradas.slice((pagina - 1) * PAGE_SIZE, pagina * PAGE_SIZE)
   const resumo = pecas.reduce((total, peca) => ({ quantidade: total.quantidade + Number(peca.quantidade_prevista), volume: total.volume + Number(peca.volume_total_previsto_m3) }), { quantidade: 0, volume: 0 })
 
-  return <main className="min-h-screen bg-[#020617] p-4 md:p-8 text-slate-200">
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div><p className="text-sm font-bold uppercase tracking-widest text-blue-400">Catálogo de peças</p><h1 className="text-3xl font-black text-white">{obra?.nome_obra ?? 'Carregando obra...'}</h1></div>
-        <div className="flex gap-2"><Link href={`/obras/${obraId}/historico-importacao`} className="rounded-xl border border-slate-600 px-4 py-3 text-center font-bold hover:bg-slate-800">Histórico Excel</Link><Link href="/" className="rounded-xl border border-slate-600 px-4 py-3 text-center font-bold hover:bg-slate-800">Voltar às obras</Link></div>
+  return <Page width="xl">
+    <PageHeader
+      back={{ href: '/', label: 'Obras' }}
+      eyebrow="Catálogo de peças"
+      title={obra?.nome_obra ?? 'Carregando obra...'}
+      actions={<ButtonLink href={`/obras/${obraId}/historico-importacao`} variant="secondary"><IconSheet size={16} />Histórico Excel</ButtonLink>}
+    />
+    {erro && <Alert tone="error">{erro}</Alert>}
+    <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatCard label="Previstas" value={resumo.quantidade.toLocaleString('pt-BR')} />
+      <StatCard label="Volume previsto" value={`${resumo.volume.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³`} />
+      <StatCard label="Pavimentos" value={pavimentos.length.toString()} />
+      <StatCard label="Tipos" value={tipos.length.toString()} />
+    </section>
+    {canManageObras(papel) && <Card>
+      <CardTitle description="A importação só é gravada depois da confirmação da prévia.">Importar planilha de peças</CardTitle>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <FileInput accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" file={arquivo} onChange={(file) => { setArquivo(file); setPreview(null); setHash(null) }} />
+        <Button disabled={!arquivo} loading={processando && !preview} onClick={enviarParaPrevia} className="shrink-0">{processando && !preview ? 'Validando...' : 'Validar planilha'}</Button>
       </div>
-      {erro && <p role="alert" className="rounded-xl border border-red-500/50 bg-red-950/40 p-4 font-bold text-red-300">{erro}</p>}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Metric label="Previstas" value={resumo.quantidade.toLocaleString('pt-BR')} />
-        <Metric label="Volume previsto" value={`${resumo.volume.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³`} />
-        <Metric label="Pavimentos" value={pavimentos.length.toString()} />
-        <Metric label="Tipos" value={tipos.length.toString()} />
-      </section>
-      {canManageObras(papel) && <section className="rounded-2xl border border-slate-700 bg-slate-900 p-5">
-        <h2 className="font-bold text-white">Importar planilha de peças</h2>
-        <p className="mt-1 text-sm text-slate-400">A importação só será gravada após a confirmação da prévia.</p>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row"><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { setArquivo(event.target.files?.[0] ?? null); setPreview(null); setHash(null) }} className="block w-full text-sm" /><button type="button" disabled={!arquivo || processando} onClick={enviarParaPrevia} className="rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-50">{processando ? 'Validando...' : 'Validar planilha'}</button></div>
-        {preview && <div className="mt-5 rounded-xl border border-slate-700 bg-slate-950 p-4"><p className="font-bold text-white">Prévia: {preview.totals.grupos} grupos, {preview.totals.quantidade_prevista} unidades, {preview.totals.volume_previsto_m3.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³</p><p className="mt-1 text-sm text-slate-400">{preview.locations.length} pavimentos e {preview.types.length} tipos identificados.</p>{preview.errors.length > 0 ? <ul className="mt-3 text-sm text-red-300">{preview.errors.slice(0, 8).map((item) => <li key={`${item.line}-${item.message}`}>Linha {item.line}: {item.message}</li>)}</ul> : <button type="button" disabled={processando} onClick={confirmarImportacao} className="mt-4 w-full rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white disabled:opacity-50">Confirmar importação</button>}</div>}
-      </section>}
-      <section className="rounded-2xl border border-slate-700 bg-slate-900 p-5">
-        <div className="grid gap-3 md:grid-cols-4"><input value={busca} onChange={(event) => { setBusca(event.target.value); setPagina(1) }} placeholder="Buscar código" className="rounded-xl border border-slate-600 bg-slate-950 p-3" /><select value={pavimento} onChange={(event) => { setPavimento(event.target.value); setPagina(1) }} className="rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="">Todos os pavimentos</option>{pavimentos.map((item) => <option key={item}>{item}</option>)}</select><select value={tipo} onChange={(event) => { setTipo(event.target.value); setPagina(1) }} className="rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="">Todos os tipos</option>{tipos.map((item) => <option key={item}>{item}</option>)}</select><select value={situacao} onChange={(event) => { setSituacao(event.target.value); setPagina(1) }} className="rounded-xl border border-slate-600 bg-slate-950 p-3"><option value="">Todas</option><option value="disponiveis">Disponíveis</option><option value="parciais">Parciais</option><option value="concluidas">Concluídas</option></select></div>
-        <div className="mt-5 grid gap-3 md:hidden">{itensPagina.map((peca) => <PieceCard key={peca.id} peca={peca} />)}</div>
-        <div className="mt-5 hidden overflow-x-auto md:block"><table className="w-full text-left text-sm"><thead className="text-slate-400"><tr><th>Código</th><th>Pavimento</th><th>Tipo</th><th>Prev.</th><th>Unit.</th><th>Total</th><th>Pendente</th></tr></thead><tbody>{itensPagina.map((peca) => <tr key={peca.id} className="border-t border-slate-800"><td className="py-3 font-bold text-white">{peca.codigo}</td><td>{nomeLocalizacao(peca.obra_localizacoes)}</td><td>{peca.tipo}</td><td>{peca.quantidade_prevista}</td><td>{Number(peca.volume_unitario_m3).toLocaleString('pt-BR')} m³</td><td>{Number(peca.volume_total_previsto_m3).toLocaleString('pt-BR')} m³</td><td>{peca.quantidade_pendente}</td></tr>)}</tbody></table></div>
-        <div className="mt-5 flex items-center justify-between text-sm"><span>{filtradas.length} peças</span><div className="flex gap-2"><button disabled={pagina === 1} onClick={() => setPagina((current) => current - 1)} className="rounded border border-slate-600 px-3 py-2 disabled:opacity-50">Anterior</button><span className="px-2 py-2">{pagina}/{totalPaginas}</span><button disabled={pagina === totalPaginas} onClick={() => setPagina((current) => current + 1)} className="rounded border border-slate-600 px-3 py-2 disabled:opacity-50">Próxima</button></div></div>
-      </section>
-      {importacoes.length > 0 && <section className="rounded-2xl border border-slate-700 bg-slate-900 p-5"><h2 className="font-bold text-white">Histórico de importações</h2>{importacoes.map((item) => <p key={item.id} className="mt-2 text-sm text-slate-400">Revisão {item.revisao}: {item.nome_arquivo} ({item.status})</p>)}</section>}
-    </div>
-  </main>
+      {preview && <div className="mt-5 rounded-lg border border-line bg-field p-4">
+        <p className="font-medium text-ink">Prévia: {preview.totals.grupos} grupos, {preview.totals.quantidade_prevista} unidades, {preview.totals.volume_previsto_m3.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³</p>
+        <p className="mt-1 text-sm text-ink-muted">{preview.locations.length} pavimentos e {preview.types.length} tipos identificados.</p>
+        {preview.errors.length > 0
+          ? <div className="mt-3"><Alert tone="error"><ul className="space-y-0.5">{preview.errors.slice(0, 8).map((item) => <li key={`${item.line}-${item.message}`}>Linha {item.line}: {item.message}</li>)}</ul></Alert></div>
+          : <Button variant="success" block loading={processando} onClick={confirmarImportacao} className="mt-4"><IconCheck size={17} />Confirmar importação</Button>}
+      </div>}
+    </Card>}
+    <Card className="p-0">
+      <div className="grid gap-3 border-b border-line p-4 md:grid-cols-4">
+        <div className="relative"><IconSearch size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" /><input value={busca} onChange={(event) => { setBusca(event.target.value); setPagina(1) }} placeholder="Buscar código" aria-label="Buscar código" className={`${inputClass} pl-9`} /></div>
+        <select value={pavimento} aria-label="Pavimento" onChange={(event) => { setPavimento(event.target.value); setPagina(1) }} className={inputClass}><option value="">Todos os pavimentos</option>{pavimentos.map((item) => <option key={item}>{item}</option>)}</select>
+        <select value={tipo} aria-label="Tipo" onChange={(event) => { setTipo(event.target.value); setPagina(1) }} className={inputClass}><option value="">Todos os tipos</option>{tipos.map((item) => <option key={item}>{item}</option>)}</select>
+        <select value={situacao} aria-label="Situação" onChange={(event) => { setSituacao(event.target.value); setPagina(1) }} className={inputClass}><option value="">Todas as situações</option><option value="disponiveis">Disponíveis</option><option value="parciais">Parciais</option><option value="concluidas">Concluídas</option></select>
+      </div>
+      <div className="grid gap-3 p-4 md:hidden">{itensPagina.map((peca) => <PieceCard key={peca.id} peca={peca} />)}</div>
+      <div className="hidden overflow-x-auto px-2 md:block">
+        <table className={tableClass}><thead className={theadClass}><tr><th>Código</th><th>Pavimento</th><th>Tipo</th><th>Situação</th><th className="text-right">Prev.</th><th className="text-right">Unit.</th><th className="text-right">Total</th><th className="text-right">Pendente</th></tr></thead><tbody>{itensPagina.map((peca) => <tr key={peca.id} className={rowClass}><td className="font-medium text-ink">{peca.codigo}</td><td>{nomeLocalizacao(peca.obra_localizacoes)}</td><td>{peca.tipo}</td><td><SituacaoBadge peca={peca} /></td><td className="text-right tabular-nums">{peca.quantidade_prevista}</td><td className="text-right tabular-nums">{Number(peca.volume_unitario_m3).toLocaleString('pt-BR')} m³</td><td className="text-right tabular-nums">{Number(peca.volume_total_previsto_m3).toLocaleString('pt-BR')} m³</td><td className="text-right tabular-nums">{peca.quantidade_pendente}</td></tr>)}</tbody></table>
+      </div>
+      {filtradas.length === 0 && <p className="p-8 text-center text-sm text-ink-subtle">Nenhuma peça encontrada para os filtros selecionados.</p>}
+      <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-ink-muted"><span>{filtradas.length} peças</span><div className="flex items-center gap-2"><Button size="sm" variant="secondary" disabled={pagina === 1} onClick={() => setPagina((current) => current - 1)}>Anterior</Button><span className="px-2 tabular-nums">{pagina} / {totalPaginas}</span><Button size="sm" variant="secondary" disabled={pagina === totalPaginas} onClick={() => setPagina((current) => current + 1)}>Próxima</Button></div></div>
+    </Card>
+    {importacoes.length > 0 && <Card><CardTitle>Histórico de importações</CardTitle><ul className="divide-y divide-line text-sm">{importacoes.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-2.5"><span className="text-ink">Revisão {item.revisao}: <span className="text-ink-muted">{item.nome_arquivo}</span></span><Badge tone={item.status === 'aplicada' ? 'success' : 'neutral'}>{item.status === 'aplicada' ? 'Aplicada' : 'Substituída'}</Badge></li>)}</ul></Card>}
+  </Page>
 }
 
-function Metric({ label, value }: { label: string; value: string }) { return <div className="rounded-xl border border-slate-700 bg-slate-900 p-4"><p className="text-xs font-bold uppercase text-slate-400">{label}</p><p className="mt-1 text-xl font-black text-white">{value}</p></div> }
-function PieceCard({ peca }: { peca: CatalogoPeca }) { const montado = Number(peca.quantidade_montada); const previsto = Number(peca.quantidade_prevista); const percentual = previsto ? (montado / previsto) * 100 : 0; const status = montado === 0 ? 'Disponível' : montado === previsto ? 'Concluída' : 'Parcial'; return <article className="rounded-xl border border-slate-700 p-4"><div className="flex justify-between"><strong className="text-white">{peca.codigo}</strong><span>{status}</span></div><p className="mt-1 text-sm text-slate-400">{nomeLocalizacao(peca.obra_localizacoes)} · {peca.tipo}</p><p className="mt-2 text-sm">Prev.: {previsto} · Mont.: {montado} · Restante: {peca.quantidade_pendente}</p><p className="text-sm">{Number(peca.volume_unitario_m3).toLocaleString('pt-BR')} m³/un · {(montado * Number(peca.volume_unitario_m3)).toLocaleString('pt-BR')} m³ montados · {percentual.toFixed(0)}%</p></article> }
+function situacaoDa(peca: CatalogoPeca) {
+  const montado = Number(peca.quantidade_montada)
+  if (montado === 0) return { label: 'Disponível', tone: 'brand' as const }
+  if (Number(peca.quantidade_pendente) === 0) return { label: 'Concluída', tone: 'success' as const }
+  return { label: 'Parcial', tone: 'warning' as const }
+}
+
+function SituacaoBadge({ peca }: { peca: CatalogoPeca }) { const { label, tone } = situacaoDa(peca); return <Badge tone={tone}>{label}</Badge> }
+
+function PieceCard({ peca }: { peca: CatalogoPeca }) {
+  const montado = Number(peca.quantidade_montada); const previsto = Number(peca.quantidade_prevista); const percentual = previsto ? (montado / previsto) * 100 : 0
+  return <article className="rounded-lg border border-line bg-field p-4">
+    <div className="flex items-center justify-between gap-3"><strong className="font-medium text-ink">{peca.codigo}</strong><SituacaoBadge peca={peca} /></div>
+    <p className="mt-1 text-sm text-ink-muted">{nomeLocalizacao(peca.obra_localizacoes)} · {peca.tipo}</p>
+    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(percentual)} aria-valuemin={0} aria-valuemax={100} aria-label={`Montagem de ${peca.codigo}`}><div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, percentual)}%` }} /></div>
+    <p className="mt-2 text-xs text-ink-muted">Prev.: {previsto} · Mont.: {montado} · Restante: {peca.quantidade_pendente} · {percentual.toFixed(0)}%</p>
+    <p className="mt-0.5 text-xs text-ink-subtle">{Number(peca.volume_unitario_m3).toLocaleString('pt-BR')} m³/un · {(montado * Number(peca.volume_unitario_m3)).toLocaleString('pt-BR')} m³ montados</p>
+  </article>
+}

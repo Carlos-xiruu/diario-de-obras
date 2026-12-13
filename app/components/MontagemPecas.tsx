@@ -5,6 +5,8 @@ import { listarPecasDaObra } from '@/lib/services/catalogo'
 import { nomeLocalizacao } from '@/lib/localizacao'
 import type { CatalogoPeca } from '@/lib/types'
 import type { MontagemSelecionada } from '@/lib/services/montagem'
+import { IconMinus, IconPlus, IconSearch } from './icons'
+import { Card, CardTitle, inputClass } from './ui'
 
 export function MontagemPecas({ obraId, value, onChange }: { obraId: string | null; value: MontagemSelecionada[]; onChange: (items: MontagemSelecionada[]) => void }) {
   const [pecas, setPecas] = useState<CatalogoPeca[]>([])
@@ -26,6 +28,28 @@ export function MontagemPecas({ obraId, value, onChange }: { obraId: string | nu
   const filtradas = pecas.filter((peca) => (Number(peca.quantidade_pendente) > 0 || selecionada(peca.id) > 0) && (!busca || peca.codigo.toLowerCase().includes(busca.toLowerCase())) && (!pavimento || nomeLocalizacao(peca.obra_localizacoes) === pavimento))
   const volume = value.reduce((total, item) => total + item.quantidade * Number(pecas.find((peca) => peca.id === item.obra_peca_id)?.volume_unitario_m3 ?? 0), 0)
   const pavimentos = [...new Set(pecas.map((peca) => nomeLocalizacao(peca.obra_localizacoes)).filter(Boolean))]
-  if (!obraId) return <section className="rounded-xl border border-slate-700 p-4 text-sm text-slate-400">Selecione uma obra cadastrada para lançar peças.</section>
-  return <section className="space-y-3 rounded-xl border border-emerald-700/50 bg-emerald-950/20 p-4 print:hidden"><div><h2 className="font-black text-emerald-300">PEÇAS MONTADAS NO DIA</h2><p className="text-xs text-slate-400">A confirmação exige conexão e debita o saldo no servidor.</p></div><div className="grid gap-2 sm:grid-cols-2"><input value={busca} onChange={(event) => setBusca(event.target.value)} placeholder="Buscar código" className="rounded-lg border border-slate-600 bg-slate-950 p-3" /><select value={pavimento} onChange={(event) => setPavimento(event.target.value)} className="rounded-lg border border-slate-600 bg-slate-950 p-3"><option value="">Todos os pavimentos</option>{pavimentos.map((item) => <option key={item}>{item}</option>)}</select></div><div className="max-h-80 space-y-2 overflow-y-auto">{filtradas.map((peca) => <article key={peca.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-950 p-3"><div><b>{peca.codigo}</b><p className="text-xs text-slate-400">{nomeLocalizacao(peca.obra_localizacoes)} · {peca.tipo} · {peca.quantidade_pendente} disponíveis</p></div><div className="flex items-center gap-2"><button type="button" onClick={() => mudar(peca, selecionada(peca.id) - 1)} className="rounded bg-slate-700 px-3 py-2">-</button><span className="min-w-6 text-center font-bold">{selecionada(peca.id)}</span><button type="button" onClick={() => mudar(peca, selecionada(peca.id) + 1)} className="rounded bg-emerald-700 px-3 py-2">+</button></div></article>)}</div><p className="sticky bottom-0 rounded-lg bg-emerald-900 p-3 font-bold">{value.reduce((sum, item) => sum + item.quantidade, 0)} un. selecionadas · {volume.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³</p></section>
+  if (!obraId) return <Card className="print:hidden"><CardTitle description="Selecione uma obra cadastrada para lançar peças.">Peças montadas no dia</CardTitle></Card>
+  const total = value.reduce((sum, item) => sum + item.quantidade, 0)
+  return <Card className="print:hidden">
+    <CardTitle description="A confirmação exige conexão e debita o saldo no servidor.">Peças montadas no dia</CardTitle>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <div className="relative"><IconSearch size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" /><input value={busca} onChange={(event) => setBusca(event.target.value)} placeholder="Buscar código" aria-label="Buscar código" className={`${inputClass} pl-9`} /></div>
+      <select value={pavimento} onChange={(event) => setPavimento(event.target.value)} aria-label="Pavimento" className={inputClass}><option value="">Todos os pavimentos</option>{pavimentos.map((item) => <option key={item}>{item}</option>)}</select>
+    </div>
+    <div className="mt-3 max-h-80 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+      {filtradas.length === 0 && <p className="p-4 text-center text-sm text-ink-subtle">Nenhuma peça disponível para o filtro.</p>}
+      {filtradas.map((peca) => {
+        const quantidade = selecionada(peca.id)
+        return <article key={peca.id} className={`flex items-center justify-between gap-3 px-3 py-2.5 ${quantidade > 0 ? 'bg-brand-500/10' : ''}`}>
+          <div className="min-w-0"><p className="font-medium text-ink">{peca.codigo}</p><p className="truncate text-xs text-ink-muted">{nomeLocalizacao(peca.obra_localizacoes)} · {peca.tipo} · {peca.quantidade_pendente} disponíveis</p></div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" aria-label={`Diminuir ${peca.codigo}`} disabled={quantidade === 0} onClick={() => mudar(peca, quantidade - 1)} className="flex h-9 w-9 items-center justify-center rounded-md border border-line-strong text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-40"><IconMinus size={16} /></button>
+            <span className="min-w-8 text-center font-semibold tabular-nums" aria-live="polite">{quantidade}</span>
+            <button type="button" aria-label={`Aumentar ${peca.codigo}`} onClick={() => mudar(peca, quantidade + 1)} className="flex h-9 w-9 items-center justify-center rounded-md bg-brand-600 text-white hover:bg-brand-500"><IconPlus size={16} /></button>
+          </div>
+        </article>
+      })}
+    </div>
+    <p className="mt-3 flex items-center justify-between rounded-lg bg-surface-2 px-4 py-3 text-sm"><span className="text-ink-muted">{total} un. selecionadas</span><span className="font-semibold tabular-nums text-ink">{volume.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m³</span></p>
+  </Card>
 }

@@ -1,1 +1,64 @@
 @import "tailwindcss";
+
+@theme {
+  --color-canvas: #070d18;
+  --color-surface: #0f1a2c;
+  --color-surface-2: #14223a;
+  --color-field: #0a1322;
+  --color-line: #1f2d45;
+  --color-line-strong: #2c3d5a;
+
+  --color-ink: #e6ecf5;
+  --color-ink-muted: #95a3b8;
+  --color-ink-subtle: #7c8aa0;
+
+  --color-brand-200: #c4d9f4;
+  --color-brand-300: #9cc0ec;
+  --color-brand-400: #5f9be0;
+  --color-brand-500: #3478cc;
+  --color-brand-600: #1f5aa6;
+  --color-brand-700: #174a8c;
+  --color-brand-800: #0d3b73;
+  --color-brand-900: #0a2c57;
+  --color-brand-950: #061a33;
+
+  --color-chart-1: #338ced;
+  --color-chart-2: #e76624;
+  --color-chart-grid: #1f2d45;
+  --color-chart-axis: #95a3b8;
+
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-400);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-700);
+    color: #fff;
+  }
+
+  @media print {
+    html {
+      color-scheme: light;
+    }
+
+    body {
+      background-color: #fff;
+      color: #000;
+    }
+  }
+}

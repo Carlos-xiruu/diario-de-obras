@@ -2,17 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Montserrat, Inter } from "next/font/google";
 import { buildDiarioPayload } from '@/lib/diario-payload';
 import { getErrorMessage } from '@/lib/errors';
 import { atualizarDiario, buscarDiario } from '@/lib/services/diarios';
 import { aplicarMontagemDiario, listarItensMontagemDiario, type MontagemSelecionada } from '@/lib/services/montagem';
 import { MontagemPecas } from '@/app/components/MontagemPecas';
 import { ConfirmDialog } from '@/app/components/ConfirmDialog';
+import { Alert, Button, Card, CardTitle, Field, LoadingState, Page, PageHeader, StatusBadge, inputClass } from '@/app/components/ui';
+import { IconCheck, IconPlus, IconSave, IconX } from '@/app/components/icons';
 import type { Diario } from '@/lib/types';
 
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["700", "800", "900"] });
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 export default function EditarDiario() {
   const params = useParams();
@@ -130,115 +129,100 @@ export default function EditarDiario() {
   };
 
   if (carregando) {
-    return <div className="min-h-screen bg-[#020617] text-white flex items-center justify-center font-bold">A carregar dados do formulário... ⏳</div>;
+    return <LoadingState label="Carregando dados do diário..." />;
   }
 
+  const status = diario?.montagem_status ?? 'rascunho';
+
   return (
-    <main className={`relative min-h-screen p-4 md:p-8 flex justify-center text-slate-200 ${inter.className}`}>
-      <div className="fixed inset-0 z-0 bg-[#020617] pointer-events-none">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_10%_20%,rgba(29,78,216,0.15),transparent_40%)]"></div>
-      </div>
+    <Page width="md">
+      <PageHeader
+        back={{ href: `/visualizar/${id}`, label: 'Voltar ao relatório' }}
+        eyebrow="Editar diário"
+        title={obra || 'Diário de obra'}
+        description={<span className="flex items-center gap-2">Estado atual: <StatusBadge status={status} />{status === 'legado' && <span>Volume manual histórico preservado.</span>}</span>}
+      />
 
-      <div className="relative z-10 w-full max-w-4xl bg-slate-900/60 backdrop-blur-xl border border-slate-700/50 rounded-2xl shadow-xl my-4 overflow-hidden">
-        
-        <div className="p-8 text-center border-b border-slate-700/50 relative bg-slate-800/30">
-          <button type="button" onClick={() => router.back()} className="absolute top-6 left-6 text-slate-400 hover:text-blue-400 transition-colors flex items-center gap-2 font-bold">
-            &larr; Cancelar
-          </button>
-          <h1 className={`${montserrat.className} text-2xl md:text-3xl font-black tracking-tight text-white uppercase mt-4`}>
-            Editar Diário de Obra
-          </h1>
-        </div>
+      {mensagem && <Alert tone="info" onClose={() => setMensagem(null)}>{mensagem}</Alert>}
 
-        <form onSubmit={salvarAlteracoes} className="p-6 md:p-10 space-y-10">
-          {mensagem && <p className="rounded-xl border border-emerald-600 bg-emerald-950/40 p-3 text-emerald-200">{mensagem}</p>}
-          <p className="rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm">Estado: <strong>{diario?.montagem_status ?? 'rascunho'}</strong>{diario?.montagem_status === 'legado' && ' · Volume manual histórico preservado.'}</p>
-          
-          <section>
-            <h2 className={`${montserrat.className} text-xl font-extrabold text-slate-100 mb-6 uppercase`}>1. Identificação</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="md:col-span-2">
-                <label className="block text-sm font-bold text-slate-300 mb-2">Obra / Cliente</label>
-                <input required type="text" value={obra} onChange={(e) => setObra(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-300 mb-2">Cidade</label>
-                <input required type="text" value={cidade} onChange={(e) => setCidade(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-300 mb-2">Data do Registro</label>
-                <input required type="date" value={dataRegistro} onChange={(e) => setDataRegistro(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-              </div>
+      <form onSubmit={salvarAlteracoes} className="space-y-6">
+        <Card>
+          <CardTitle step={1}>Identificação</CardTitle>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="Obra / cliente" className="md:col-span-2">
+              <input required type="text" value={obra} onChange={(e) => setObra(e.target.value)} className={inputClass} />
+            </Field>
+            <Field label="Cidade">
+              <input required type="text" value={cidade} onChange={(e) => setCidade(e.target.value)} className={inputClass} />
+            </Field>
+            <Field label="Data do registro">
+              <input required type="date" value={dataRegistro} onChange={(e) => setDataRegistro(e.target.value)} className={inputClass} />
+            </Field>
+          </div>
+        </Card>
+
+        {diario?.montagem_status !== 'legado' && diario?.montagem_status !== 'cancelado' && <MontagemPecas obraId={obraId} value={pecasMontadas} onChange={setPecasMontadas} />}
+
+        <Card>
+          <CardTitle step={2}>Produção e maquinário</CardTitle>
+          <div className="mb-5">
+            <span className="mb-1.5 block text-sm font-medium text-ink-muted">Equipe presente</span>
+            <div className="flex gap-2">
+              <input type="text" aria-label="Nome do montador" value={nomeAtual} onChange={(e) => setNomeAtual(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); adicionarMontador(); } }} placeholder="Adicionar montador..." className={inputClass} />
+              <Button variant="secondary" onClick={adicionarMontador} aria-label="Adicionar montador" className="shrink-0"><IconPlus size={17} /><span className="hidden sm:inline">Adicionar</span></Button>
             </div>
-          </section>
-
-          {diario?.montagem_status !== 'legado' && diario?.montagem_status !== 'cancelado' && <MontagemPecas obraId={obraId} value={pecasMontadas} onChange={setPecasMontadas} />}
-
-          <section>
-            <h2 className={`${montserrat.className} text-xl font-extrabold text-slate-100 mb-6 uppercase pt-6 border-t border-slate-700/50`}>2. Produção e Maquinário</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-              <div className="md:col-span-2">
-                <label className="block text-sm font-bold text-slate-300 mb-2">Equipe Presente</label>
-                <div className="flex gap-2">
-                  <input type="text" value={nomeAtual} onChange={(e) => setNomeAtual(e.target.value)} placeholder="Adicionar montador..." className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-                  <button type="button" onClick={adicionarMontador} className="bg-blue-600 text-white px-6 font-bold rounded-xl">+</button>
-                </div>
-                <div className="flex flex-wrap gap-2 mt-4">
-                  {equipe.map((nome, i) => (
-                    <span key={i} className="bg-slate-800 border border-slate-600 text-blue-400 px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2">
-                      {nome}
-                      <button type="button" onClick={() => removerMontador(i)} className="text-red-400 core-link">✕</button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-bold text-slate-300 mb-2">Horas Trabalhadas</label>
-                <input type="text" value={horasTrabalhadas} onChange={(e) => setHorasTrabalhadas(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-300 mb-2">Eixos Montados</label>
-                <input type="text" value={eixosMontados} onChange={(e) => setEixosMontados(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-              </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {equipe.map((nome, i) => (
+                <span key={i} className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-surface-2 py-0.5 pl-2.5 pr-0.5 text-sm text-ink">
+                  {nome}
+                  <button type="button" onClick={() => removerMontador(i)} aria-label={`Remover ${nome}`} className="flex h-7 w-7 items-center justify-center rounded text-ink-subtle hover:bg-red-500/15 hover:text-red-300"><IconX size={14} /></button>
+                </span>
+              ))}
             </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-sm font-bold text-slate-300 mb-2">Munck / Hrs</label>
-                <input type="text" value={munkHrs} onChange={(e) => setMunkHrs(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-300 mb-2">Guindaste / Hrs</label>
-                <input type="text" value={guindasteHrs} onChange={(e) => setGuindasteHrs(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-300 mb-2">M³ Montado</label>
-                <input type="text" value={m3Montado} onChange={(e) => setM3Montado(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-300 mb-2">Bisnagas PU</label>
-                <input type="text" value={qtdBisnagasPu} onChange={(e) => setQtdBisnagasPu(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none" />
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <h2 className={`${montserrat.className} text-xl font-extrabold text-slate-100 mb-6 pt-6 border-t border-slate-700/50 uppercase`}>3. Observações</h2>
-            <textarea rows={4} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className="w-full bg-slate-950/50 border border-slate-700/50 text-slate-200 rounded-xl p-4 outline-none resize-none"></textarea>
-          </section>
-
-          <div className="pt-8 border-t border-slate-700/50 mt-8">
-            <button type="submit" disabled={enviando || diario?.montagem_status === 'cancelado'} className={`${montserrat.className} w-full font-black tracking-widest rounded-xl text-lg uppercase px-5 py-5 text-center bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-lg`}>{enviando ? "A salvar alterações..." : diario?.montagem_status === 'confirmado' ? "Salvar edição confirmada" : "Salvar rascunho"}</button>
-            {diario?.montagem_status === 'rascunho' && pecasMontadas.length > 0 && <button type="button" onClick={(event) => void salvarAlteracoes(event as unknown as React.FormEvent, 'confirmar')} disabled={enviando} className="mt-3 w-full rounded-xl bg-emerald-600 px-5 py-5 font-black uppercase text-white">Confirmar diário e debitar peças</button>}
-            {diario?.montagem_status === 'confirmado' && <button type="button" onClick={() => setCancelamentoAberto(true)} disabled={enviando} className="mt-3 w-full rounded-xl border border-red-500 px-5 py-4 font-bold text-red-300">Cancelar diário e devolver saldo</button>}
           </div>
 
-        </form>
-      </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="Horas trabalhadas">
+              <input type="text" inputMode="decimal" value={horasTrabalhadas} onChange={(e) => setHorasTrabalhadas(e.target.value)} className={inputClass} />
+            </Field>
+            <Field label="Eixos montados">
+              <input type="text" value={eixosMontados} onChange={(e) => setEixosMontados(e.target.value)} className={inputClass} />
+            </Field>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+            <Field label="Munck (h)">
+              <input type="text" inputMode="decimal" value={munkHrs} onChange={(e) => setMunkHrs(e.target.value)} className={inputClass} />
+            </Field>
+            <Field label="Guindaste (h)">
+              <input type="text" inputMode="decimal" value={guindasteHrs} onChange={(e) => setGuindasteHrs(e.target.value)} className={inputClass} />
+            </Field>
+            <Field label="M³ montado">
+              <input type="text" inputMode="decimal" value={m3Montado} onChange={(e) => setM3Montado(e.target.value)} className={inputClass} />
+            </Field>
+            <Field label="Bisnagas PU">
+              <input type="text" inputMode="numeric" value={qtdBisnagasPu} onChange={(e) => setQtdBisnagasPu(e.target.value)} className={inputClass} />
+            </Field>
+          </div>
+        </Card>
+
+        <Card>
+          <CardTitle step={3}>Observações</CardTitle>
+          <textarea rows={4} aria-label="Observações" value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={`${inputClass} resize-y`} />
+        </Card>
+
+        <Card className="space-y-3">
+          <Button type="submit" size="lg" block loading={enviando} disabled={diario?.montagem_status === 'cancelado'}><IconSave size={18} />{enviando ? "Salvando alterações..." : diario?.montagem_status === 'confirmado' ? "Salvar edição confirmada" : "Salvar rascunho"}</Button>
+          {diario?.montagem_status === 'rascunho' && pecasMontadas.length > 0 && <Button variant="success" size="lg" block onClick={(event) => void salvarAlteracoes(event as unknown as React.FormEvent, 'confirmar')} disabled={enviando}><IconCheck size={18} />Confirmar diário e debitar peças</Button>}
+          {diario?.montagem_status === 'confirmado' && <Button variant="danger-outline" block onClick={() => setCancelamentoAberto(true)} disabled={enviando}>Cancelar diário e devolver saldo</Button>}
+          <Button variant="ghost" block onClick={() => router.back()}>Descartar alterações</Button>
+        </Card>
+      </form>
       <ConfirmDialog open={cancelamentoAberto} title="Cancelar diário" description="O saldo de todas as peças deste diário será devolvido. O cancelamento não pode ser desfeito." confirmLabel="Cancelar e devolver saldo" busy={enviando} danger onCancel={() => setCancelamentoAberto(false)} onConfirm={() => void cancelarDiario()}>
-        <label className="mt-4 block text-sm font-bold text-slate-200">Motivo do cancelamento<textarea autoFocus value={motivoCancelamento} onChange={(event) => setMotivoCancelamento(event.target.value)} rows={3} className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 p-3 font-normal text-white" /></label>
+        <Field label="Motivo do cancelamento" className="mt-4">
+          <textarea autoFocus value={motivoCancelamento} onChange={(event) => setMotivoCancelamento(event.target.value)} rows={3} className={inputClass} />
+        </Field>
       </ConfirmDialog>
-    </main>
+    </Page>
   );
 }

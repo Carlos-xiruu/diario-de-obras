@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef } from 'react'
+import { buttonClass } from './ui'
 
 type ConfirmDialogProps = {
   open: boolean
@@ -31,14 +32,14 @@ export function ConfirmDialog({ open, title, description, confirmLabel, busy = f
 
   if (!open) return null
 
-  return <div className="fixed inset-0 z-50 flex items-end bg-slate-950/75 p-4 sm:items-center sm:justify-center" role="presentation">
-    <div role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} className="w-full max-w-md rounded-2xl border border-slate-600 bg-slate-900 p-6 shadow-2xl">
-      <h2 id={titleId} className="text-xl font-black text-white">{title}</h2>
-      <p id={descriptionId} className="mt-2 text-sm leading-6 text-slate-300">{description}</p>
+  return <div className="fixed inset-0 z-50 flex items-end bg-black/60 p-4 backdrop-blur-sm sm:items-center sm:justify-center" role="presentation">
+    <div role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} className="w-full max-w-md rounded-xl border border-line-strong bg-surface p-6 shadow-2xl shadow-black/50">
+      <h2 id={titleId} className="text-lg font-semibold text-ink">{title}</h2>
+      <p id={descriptionId} className="mt-2 text-sm leading-6 text-ink-muted">{description}</p>
       {children}
-      <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <button ref={cancelButton} type="button" disabled={busy} onClick={onCancel} className="rounded-xl border border-slate-600 px-4 py-3 font-bold text-slate-200 disabled:opacity-60">Voltar</button>
-        <button type="button" disabled={busy} onClick={onConfirm} className={`rounded-xl px-4 py-3 font-bold text-white disabled:opacity-60 ${danger ? 'bg-red-600 hover:bg-red-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>{busy ? 'Processando...' : confirmLabel}</button>
+      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button ref={cancelButton} type="button" disabled={busy} onClick={onCancel} className={buttonClass('secondary')}>Voltar</button>
+        <button type="button" disabled={busy} onClick={onConfirm} className={buttonClass(danger ? 'danger' : 'success')}>{busy ? 'Processando...' : confirmLabel}</button>
       </div>
     </div>
   </div>
